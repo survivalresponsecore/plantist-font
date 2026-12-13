@@ -1,3 +1,4 @@
+
 name: Build Plantist font
 
 on:
@@ -37,9 +38,25 @@ jobs:
             --output_file build/Plantist.ttf \
             emoji_u102040.svg
 
+      - name: Locate and validate font
+        run: |
+          mkdir -p dist
+          FONT=$(find build -type f -name '*.ttf' -print -quit)
+          test -n "$FONT"
+          cp "$FONT" dist/Plantist.ttf
+          python - <<'PY'
+          from fontTools.ttLib import TTFont
+          font = TTFont("dist/Plantist.ttf")
+          codepoints = {cp for table in font["cmap"].tables for cp in table.cmap}
+          assert 0x102040 in codepoints, "U+102040 is missing"
+          assert "COLR" in font, "COLR table is missing"
+          assert "CPAL" in font, "CPAL table is missing"
+          print("Validated U+102040 and COLR/CPAL tables.")
+          PY
+
       - name: Save font artifact
         uses: actions/upload-artifact@v4
         with:
           name: plantist-font
-          path: build/Plantist.ttf
+          path: dist/Plantist.ttf
           if-no-files-found: error
