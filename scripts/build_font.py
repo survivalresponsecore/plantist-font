@@ -143,6 +143,7 @@ def build(source: Path, output: Path, fallback_source: Path, preview: Path | Non
         "uniqueFontIdentifier":"Plantist Regular 1.000",
         "fullName":"Plantist Regular","psName":"Plantist-Regular",
         "version":"Version 1.000",
+        "copyright":"Copyright 2026 Survival Response Core (https://www.plantist.org)",
         "manufacturer":"Survival Response Core",
         "designer":"Survival Response Core",
         "description":"A specialist single-character font for the Plantist Sign, U+102040.",
