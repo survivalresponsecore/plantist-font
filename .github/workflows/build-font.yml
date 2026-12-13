@@ -27,7 +27,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install fonttools==4.63.0 brotli freetype-py pillow cairosvg playwright
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
 
       - name: Build COLRv1, CPAL, SVG and monochrome outline font
         run: python scripts/build_font.py --svg plantist.svg --output dist/Plantist-Regular.ttf
