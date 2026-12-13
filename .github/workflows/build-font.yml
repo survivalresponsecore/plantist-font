@@ -79,6 +79,7 @@ jobs:
           PY
 
       - name: Create WOFF2 webfont
+        if: always()
         run: |
           python - <<'PY'
           from fontTools.ttLib import TTFont
@@ -88,10 +89,11 @@ jobs:
           print("Created dist/Plantist-Regular.woff2")
           PY
 
-      - name: Upload verified font and visual checks
+      - name: Upload build output and diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: plantist-colrv1-verified-test
+          name: plantist-colrv1-build-diagnostics
           path: |
             dist/Plantist-Regular.ttf
             dist/Plantist-Regular.woff2
