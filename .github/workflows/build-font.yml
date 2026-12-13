@@ -71,7 +71,6 @@ jobs:
           canvas.save("dist/Plantist-FreeType-COLRv1.png")
 
           reference = Image.open("dist/Plantist-SVG-reference.png").convert("RGBA")
-          means = ImageStat.Stat(ImageChops.difference(canvas, reference)).mean if False else None
           from PIL import ImageChops
           mean_diff = sum(ImageStat.Stat(ImageChops.difference(canvas, reference)).mean) / 4
           print("COLRv1 vs SVG reference mean absolute channel difference:", mean_diff)
