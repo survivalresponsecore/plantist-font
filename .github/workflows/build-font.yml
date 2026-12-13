@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "plantist.svg"
+      - "plantist-halftone.svg"
       - "scripts/build_font.py"
       - ".github/workflows/build-font.yml"
 
@@ -30,7 +31,7 @@ jobs:
           python -m playwright install chromium
 
       - name: Build COLRv1, CPAL, SVG and monochrome outline font
-        run: python scripts/build_font.py --svg plantist.svg --output dist/Plantist-Regular.ttf
+        run: python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-Regular.ttf
 
       - name: Render-test the SVG table, COLRv1 in Chromium, and outline fallback
         run: |
