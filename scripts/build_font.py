@@ -92,7 +92,7 @@ def build(source: Path, output: Path, preview: Path | None=None):
         raise ValueError("Refusing to remove an unrecognized background element")
     artwork=elements[1:]
     scale=UPM/max(view[2],view[3])
-    global_transform=(scale,0,0,-scale,-view[0]*scale,(view[1]+view[3])*scale)
+    # Center the symbol in a lowercase ascender-to-descender span: +750 above baseline, -250 below.\n    # The original artwork center is shifted from y=500 to y=250 font units.\n    global_transform=(scale,0,0,-scale,-view[0]*scale,(view[1]+view[3])*scale-250)
 
     # Each source element becomes one independent monochrome outline glyph.
     # COLR layers reference those outlines in original SVG paint order.
@@ -124,7 +124,7 @@ def build(source: Path, output: Path, preview: Path | None=None):
     # TrueType side bearings must equal each outline xMin.
     # Zero LSB misaligns COLR PaintGlyph layers relative to their outlines.
     fb.setupHorizontalMetrics({g:(UPM,getattr(glyphs[g],"xMin",0)) for g in order})
-    fb.setupHorizontalHeader(ascent=UPM,descent=0)
+    fb.setupHorizontalHeader(ascent=750,descent=-250)
     fb.setupNameTable({
         "familyName":"Plantist","styleName":"Regular",
         "uniqueFontIdentifier":"Plantist Regular 1.000",
@@ -156,7 +156,7 @@ def build(source: Path, output: Path, preview: Path | None=None):
     inherited={k:root.attrib[k] for k in
                ("fill-rule","clip-rule","stroke-linejoin","stroke-miterlimit") if k in root.attrib}
     group=ET.Element(f"{{{NS}}}g",{"id":"glyph2",
-                                  "transform":f"matrix({scale:.15f} 0 0 {-scale:.15f} {-view[0]*scale:.15f} {(view[1]+view[3])*scale:.15f})",
+                                  "transform":f"matrix({scale:.15f} 0 0 {-scale:.15f} {-view[0]*scale:.15f} {(view[1]+view[3])*scale-250:.15f})",
                                   **inherited})
     for element in artwork:
         group.append(element)
