@@ -14,6 +14,7 @@ from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib.tables import otTables as ot
 from fontTools.ttLib.tables.S_V_G_ import SVGDocument
 from fontTools.colorLib.builder import buildCOLR, buildCPAL
 
@@ -139,10 +140,11 @@ def build(source: Path, output: Path, preview: Path | None=None):
     for index,name in enumerate(layer_names):
         source_element=artwork[index]
         color=parse_color(source_element.attrib.get("fill","#000000"))
-        paints.append({"format":10,"glyph":name,
-                       "paint":{"format":2,
-                                "paletteIndex":color_to_index[color],"alpha":1.0}})
-    font["COLR"]=buildCOLR({"u102040":paints},version=1,
+        paints.append({"Format":ot.PaintFormat.PaintGlyph,"Glyph":name,
+                       "Paint":{"Format":ot.PaintFormat.PaintSolid,
+                                "PaletteIndex":color_to_index[color],"Alpha":1.0}})
+    root_paint={"Format":ot.PaintFormat.PaintColrLayers,"Layers":paints}
+    font["COLR"]=buildCOLR({"u102040":root_paint},version=1,
                            glyphMap=font.getReverseGlyphMap())
     palette=[(r/255,g/255,b/255,1.0) for r,g,b in colors]
     font["CPAL"]=buildCPAL([palette])
