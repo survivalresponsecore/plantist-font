@@ -139,9 +139,9 @@ def build(source: Path, output: Path, preview: Path | None=None):
     for index,name in enumerate(layer_names):
         source_element=artwork[index]
         color=parse_color(source_element.attrib.get("fill","#000000"))
-        paints.append({"Format":"PaintGlyph","Glyph":name,
-                       "Paint":{"Format":"PaintSolid",
-                                "PaletteIndex":color_to_index[color],"Alpha":1.0}})
+        paints.append({"format":10,"glyph":name,
+                       "paint":{"format":2,
+                                "paletteIndex":color_to_index[color],"alpha":1.0}})
     font["COLR"]=buildCOLR({"u102040":paints},version=1,
                            glyphMap=font.getReverseGlyphMap())
     palette=[(r/255,g/255,b/255,1.0) for r,g,b in colors]
