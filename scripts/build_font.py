@@ -144,7 +144,7 @@ def build(source: Path, output: Path, fallback_source: Path, preview: Path | Non
         "fullName":"Plantist Regular","psName":"Plantist-Regular",
         "version":"Version 1.000",
         "manufacturer":"Survival Response Core",
-        "designer":"Stig Harder",
+        "designer":"Survival Response Core",
         "description":"A specialist single-character font for the Plantist Sign, U+102040.",
         "vendorURL":"https://www.plantist.org",
         "designerURL":"https://www.plantist.org",
