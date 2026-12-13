@@ -1,0 +1,45 @@
+name: Build Plantist font
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install font builder
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install nanoemoji==0.16.0
+
+      - name: Prepare SVG source
+        run: |
+          mkdir -p build
+          cp plantist.svg emoji_u102040.svg
+
+      - name: Build color font
+        run: |
+          nanoemoji \
+            --color_format glyf_colr_1 \
+            --family "Plantist" \
+            --output_file build/Plantist.ttf \
+            emoji_u102040.svg
+
+      - name: Save font artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plantist-font
+          path: build/Plantist.ttf
+          if-no-files-found: error
