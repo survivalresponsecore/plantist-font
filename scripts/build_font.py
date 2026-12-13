@@ -266,6 +266,7 @@ def build_font(svg_path: FilePath, output_path: FilePath) -> None:
             {"en": "Light background"},
             {"en": "Dark background"},
         ],
+        nameTable=font["name"],
     )
     font["head"].created = font["head"].modified = 0
     font.save(output_path)
