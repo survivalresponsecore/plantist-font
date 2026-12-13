@@ -17,7 +17,7 @@ NS = "http://www.w3.org/2000/svg"
 def build(source: Path, output: Path) -> None:
     ET.register_namespace("", NS)
     root = ET.parse(source).getroot()
-    view = [float(x) for x in re.split(r"[\\s,]+", root.attrib["viewBox"].strip())]
+    view = [float(x) for x in re.split(r"[\s,]+", root.attrib["viewBox"].strip())]
     if len(view) != 4 or view[2] <= 0 or view[3] <= 0:
         raise ValueError("Invalid SVG viewBox")
     drawables = [e for e in list(root) if e.tag.rsplit("}", 1)[-1] in ("path", "circle")]
