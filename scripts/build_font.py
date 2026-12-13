@@ -78,7 +78,7 @@ def draw_element(element, pen, global_transform):
     else:
         raise ValueError(f"Unsupported SVG element: {tag}")
 
-def build(source: Path, output: Path, preview: Path | None=None):
+def build(source: Path, output: Path, fallback_source: Path, preview: Path | None=None):
     ET.register_namespace("",NS)
     root=ET.parse(source).getroot()
     view=[float(x) for x in re.split(r"[\s,]+",root.attrib["viewBox"].strip())]
@@ -102,18 +102,29 @@ def build(source: Path, output: Path, preview: Path | None=None):
     layer_glyphs={}
     colors=[]
     color_to_index={}
-    fallback_pen=TTGlyphPen(None)
     for index,element in enumerate(artwork):
         name=f"layer{index:03d}"
         layer_names.append(name)
         pen=TTGlyphPen(None)
         draw_element(element,pen,global_transform)
         layer_glyphs[name]=pen.glyph()
-        draw_element(element,fallback_pen,global_transform)
         color=parse_color(element.attrib.get("fill","#000000"))
         if color not in color_to_index:
             color_to_index[color]=len(colors)
             colors.append(color)
+    fallback_root=ET.parse(fallback_source).getroot()
+    fallback_view=[float(x) for x in re.split(r"[\s,]+",fallback_root.attrib["viewBox"].strip())]
+    if len(fallback_view)!=4 or fallback_view[2]<=0 or fallback_view[3]<=0:
+        raise ValueError("Invalid halftone fallback viewBox")
+    fallback_paths=[e for e in fallback_root.iter() if e.tag.rsplit("}",1)[-1]=="path"]
+    if len(fallback_paths)!=1:
+        raise ValueError(f"Expected one compound halftone path, found {len(fallback_paths)}")
+    fallback_scale=UPM/max(fallback_view[2],fallback_view[3])
+    fallback_transform=(fallback_scale,0,0,-fallback_scale,
+                        -fallback_view[0]*fallback_scale,
+                        (fallback_view[1]+fallback_view[3])*fallback_scale-250)
+    fallback_pen=TTGlyphPen(None)
+    draw_element(fallback_paths[0],fallback_pen,fallback_transform)
     fallback=fallback_pen.glyph()
 
     order=[".notdef","space","u102040"]+layer_names
@@ -132,6 +143,11 @@ def build(source: Path, output: Path, preview: Path | None=None):
         "uniqueFontIdentifier":"Plantist Regular 1.000",
         "fullName":"Plantist Regular","psName":"Plantist-Regular",
         "version":"Version 1.000",
+        "manufacturer":"Survival Response Core",
+        "designer":"Stig Harder",
+        "description":"A specialist single-character font for the Plantist Sign, U+102040.",
+        "vendorURL":"https://www.plantist.org",
+        "designerURL":"https://www.plantist.org",
     })
     fb.setupOS2(sTypoAscender=750,sTypoDescender=-250,sTypoLineGap=0,
                 usWinAscent=750,usWinDescent=250,usWeightClass=400,usWidthClass=5)
@@ -184,6 +200,7 @@ def build(source: Path, output: Path, preview: Path | None=None):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--svg",default="plantist.svg")
+    p.add_argument("--fallback-svg",default="plantist-halftone.svg")
     p.add_argument("--output",default="dist/Plantist-Regular.ttf")
     args=p.parse_args()
-    build(Path(args.svg),Path(args.output))
+    build(Path(args.svg),Path(args.output),Path(args.fallback_svg))
