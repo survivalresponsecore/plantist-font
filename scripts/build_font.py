@@ -92,7 +92,8 @@ def build(source: Path, output: Path, preview: Path | None=None):
         raise ValueError("Refusing to remove an unrecognized background element")
     artwork=elements[1:]
     scale=UPM/max(view[2],view[3])
-    # Center the symbol in a lowercase ascender-to-descender span: +750 above baseline, -250 below.\n    # The original artwork center is shifted from y=500 to y=250 font units.\n    global_transform=(scale,0,0,-scale,-view[0]*scale,(view[1]+view[3])*scale-250)
+    # Center the symbol in a lowercase ascender-to-descender span: +750 above baseline, -250 below.
+    # The original artwork center is shifted from y=500 to y=250 font units.\n    global_transform=(scale,0,0,-scale,-view[0]*scale,(view[1]+view[3])*scale-250)
 
     # Each source element becomes one independent monochrome outline glyph.
     # COLR layers reference those outlines in original SVG paint order.
