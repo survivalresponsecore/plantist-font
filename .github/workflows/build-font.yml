@@ -1,4 +1,4 @@
-name: Build Plantist SVG-in-OpenType test font
+name: Build Plantist COLRv1 font
 
 on:
   workflow_dispatch:
@@ -23,30 +23,77 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install font tools
+      - name: Install font and rendering tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install fonttools==4.63.0 brotli
+          python -m pip install fonttools==4.63.0 brotli freetype-py pillow cairosvg
 
-      - name: Build exact SVG-in-OpenType font
-        run: python scripts/build_font.py --svg plantist.svg --output dist/Plantist-SVG.ttf
+      - name: Build COLRv1, CPAL, SVG and monochrome outline font
+        run: python scripts/build_font.py --svg plantist.svg --output dist/Plantist-Regular.ttf
+
+      - name: Render the actual COLRv1 glyph with FreeType
+        run: |
+          python - <<'PY'
+          import freetype
+          from PIL import Image
+          from fontTools.ttLib import TTFont
+          from pathlib import Path
+
+          font_path = "dist/Plantist-Regular.ttf"
+          face = freetype.Face(font_path)
+          face.set_pixel_sizes(512, 512)
+          face.load_char(chr(0x102040), freetype.FT_LOAD_RENDER | freetype.FT_LOAD_COLOR)
+          slot = face.glyph
+          bitmap = slot.bitmap
+          print("FreeType render:", bitmap.width, bitmap.rows, "pixel_mode", bitmap.pixel_mode,
+                "left", slot.bitmap_left, "top", slot.bitmap_top)
+          if bitmap.width == 0 or bitmap.rows == 0:
+              raise SystemExit("FAIL: FreeType returned a blank glyph bitmap")
+          if bitmap.pixel_mode != freetype.FT_PIXEL_MODE_BGRA:
+              raise SystemExit("FAIL: FreeType did not return a color BGRA bitmap; COLRv1 was not rendered")
+          pitch = bitmap.pitch
+          raw = bytes(bitmap.buffer)
+          packed = b"".join(raw[y*pitch:y*pitch+bitmap.width*4] for y in range(bitmap.rows))
+          glyph = Image.frombytes("RGBA", (bitmap.width, bitmap.rows), packed, "raw", "BGRA")
+          canvas = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
+          canvas.alpha_composite(glyph, (slot.bitmap_left, 512-slot.bitmap_top))
+          canvas.save("dist/Plantist-FreeType-COLRv1.png")
+
+          font = TTFont(font_path)
+          svg = font["SVG "].docList[0].data.encode("utf-8")
+          import cairosvg
+          cairosvg.svg2png(bytestring=svg, write_to="dist/Plantist-SVG-reference.png",
+                           output_width=512, output_height=512)
+          reference = Image.open("dist/Plantist-SVG-reference.png").convert("RGBA")
+          import numpy as np
+          import numpy
+          a = numpy.asarray(canvas).astype("int16")
+          b = numpy.asarray(reference).astype("int16")
+          diff = numpy.abs(a-b)
+          print("COLRv1 vs SVG reference mean absolute channel difference:", float(diff.mean()))
+          # Rasterizers differ, but a major geometric or paint-order error must fail.
+          if float(diff.mean()) > 18:
+              raise SystemExit("FAIL: COLRv1 raster differs materially from the SVG reference")
+          PY
 
       - name: Create WOFF2 webfont
         run: |
           python - <<'PY'
           from fontTools.ttLib import TTFont
-          font = TTFont("dist/Plantist-SVG.ttf")
+          font = TTFont("dist/Plantist-Regular.ttf")
           font.flavor = "woff2"
-          font.save("dist/Plantist-SVG.woff2")
-          print("Created dist/Plantist-SVG.woff2")
+          font.save("dist/Plantist-Regular.woff2")
+          print("Created dist/Plantist-Regular.woff2")
           PY
 
-      - name: Upload test fonts
+      - name: Upload verified font and visual checks
         uses: actions/upload-artifact@v4
         with:
-          name: plantist-svg-in-opentype-test
+          name: plantist-colrv1-verified-test
           path: |
-            dist/Plantist-SVG.ttf
-            dist/Plantist-SVG.woff2
+            dist/Plantist-Regular.ttf
+            dist/Plantist-Regular.woff2
+            dist/Plantist-FreeType-COLRv1.png
+            dist/Plantist-SVG-reference.png
           if-no-files-found: error
           retention-days: 90
