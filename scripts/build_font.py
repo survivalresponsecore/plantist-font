@@ -20,6 +20,7 @@ from fontTools.colorLib.builder import buildCOLR, buildCPAL
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.transform import Transform
 from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont
@@ -155,7 +156,8 @@ def build_glyph(element: ET.Element, view_transform: Transform, fill_rule: str, 
     bounds = path.bounds
     path = pathops.simplify(path, clockwise=True)
     pen = TTGlyphPen(None)
-    path.draw(pen)
+    quadratic_pen = Cu2QuPen(pen, max_err=1.0)
+    path.draw(quadratic_pen)
     glyph = pen.glyph()
     glyph.recalcBounds(None)
     return glyph, bounds
