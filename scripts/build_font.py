@@ -133,8 +133,8 @@ def build(source: Path, output: Path, preview: Path | None=None):
         "fullName":"Plantist Regular","psName":"Plantist-Regular",
         "version":"Version 1.000",
     })
-    fb.setupOS2(sTypoAscender=UPM,sTypoDescender=0,sTypoLineGap=0,
-                usWinAscent=UPM,usWinDescent=0,usWeightClass=400,usWidthClass=5)
+    fb.setupOS2(sTypoAscender=750,sTypoDescender=-250,sTypoLineGap=0,
+                usWinAscent=750,usWinDescent=250,usWeightClass=400,usWidthClass=5)
     fb.setupPost()
     fb.setupMaxp()
     font=fb.font
