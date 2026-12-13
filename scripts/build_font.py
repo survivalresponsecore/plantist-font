@@ -201,26 +201,16 @@ def build_font(svg_path: FilePath, output_path: FilePath) -> None:
             fill = "black"
         rgba = parse_color(fill)
 
-        layer_name = f"layer{index:03d}"
-        glyph, source_bounds = build_glyph(element, view_transform, inherited_rule, layer_name)
+        # In the authoritative source SVG, the first drawable element is
+        # the full-canvas white background rectangle. A font glyph needs a
+        # transparent canvas, so omit that one element only. Later white
+        # elements, if any, remain part of the artwork.
+        if index == 0 and rgba == (255, 255, 255, 255):
+            skipped_backgrounds += 1
+            continue
 
-        # A font glyph must have a transparent canvas. The supplied SVG begins
-        # with a white rectangle whose transformed bounds equal the full
-        # viewBox. Exclude only such full-canvas white backgrounds; preserve
-        # all white details that occupy less than the complete canvas.
-        if rgba == (255, 255, 255, 255) and source_bounds:
-            xs = sorted((source_bounds[0], source_bounds[2]))
-            ys = sorted((source_bounds[1], source_bounds[3]))
-            tolerance = 1.5
-            is_canvas_background = (
-                abs(xs[0]) <= tolerance
-                and abs(ys[0]) <= tolerance
-                and abs(xs[1] - UNITS_PER_EM) <= tolerance
-                and abs(ys[1] - UNITS_PER_EM) <= tolerance
-            )
-            if is_canvas_background:
-                skipped_backgrounds += 1
-                continue
+        layer_name = f"layer{index:03d}"
+        glyph, _source_bounds = build_glyph(element, view_transform, inherited_rule, layer_name)
 
         if rgba not in palette_index:
             palette_index[rgba] = len(palette_colors)
