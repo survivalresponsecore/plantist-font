@@ -26,56 +26,74 @@ jobs:
       - name: Install font and rendering tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install fonttools==4.63.0 brotli freetype-py pillow cairosvg
+          python -m pip install fonttools==4.63.0 brotli freetype-py pillow cairosvg playwright
+          python -m playwright install --with-deps chromium
 
       - name: Build COLRv1, CPAL, SVG and monochrome outline font
         run: python scripts/build_font.py --svg plantist.svg --output dist/Plantist-Regular.ttf
 
-      - name: Render-test the SVG table and actual COLRv1 paint stack
+      - name: Render-test the SVG table, COLRv1 in Chromium, and outline fallback
         run: |
           python - <<'PY'
+          from pathlib import Path
           import freetype
-          from PIL import Image, ImageStat
+          from PIL import Image, ImageStat, ImageChops
           from fontTools.ttLib import TTFont
           import cairosvg
+          from playwright.sync_api import sync_playwright
 
-          font_path = "dist/Plantist-Regular.ttf"
+          font_path = str(Path("dist/Plantist-Regular.ttf").resolve())
           font = TTFont(font_path)
+          if font["COLR"].version != 1 or "CPAL" not in font or "SVG " not in font:
+              raise SystemExit("FAIL: required Google Fonts color tables are missing")
+          if font["glyf"]["u102040"].numberOfContours == 0:
+              raise SystemExit("FAIL: monochrome outline fallback is empty")
           svg = font["SVG "].docList[0].data.encode("utf-8")
           cairosvg.svg2png(bytestring=svg, write_to="dist/Plantist-SVG-reference.png",
                            output_width=512, output_height=512)
 
-          # FreeType's Python binding has no SVG renderer hooks. Test the COLR
-          # table in a temporary copy with only SVG removed; retain SVG in output.
-          del font["SVG "]
-          colr_test_path = "dist/Plantist-COLR-test.ttf"
-          font.save(colr_test_path)
-
-          face = freetype.Face(colr_test_path)
+          # Confirm the monochrome outline fallback renders independently.
+          face = freetype.Face(font_path)
           face.set_pixel_sizes(512, 512)
-          face.load_char(chr(0x102040), freetype.FT_LOAD_RENDER | freetype.FT_LOAD_COLOR)
-          slot = face.glyph
-          bitmap = slot.bitmap
-          print("FreeType COLRv1 render:", bitmap.width, bitmap.rows, "pixel_mode", bitmap.pixel_mode,
-                "left", slot.bitmap_left, "top", slot.bitmap_top)
-          if bitmap.width == 0 or bitmap.rows == 0:
-              raise SystemExit("FAIL: FreeType returned a blank glyph bitmap")
-          if bitmap.pixel_mode != freetype.FT_PIXEL_MODE_BGRA:
-              raise SystemExit("FAIL: FreeType did not return a color BGRA bitmap; COLRv1 was not rendered")
-          pitch = bitmap.pitch
-          raw = bytes(bitmap.buffer)
-          packed = b"".join(raw[y*pitch:y*pitch+bitmap.width*4] for y in range(bitmap.rows))
-          glyph = Image.frombytes("RGBA", (bitmap.width, bitmap.rows), packed, "raw", "BGRA")
-          canvas = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
-          canvas.alpha_composite(glyph, (slot.bitmap_left, 512-slot.bitmap_top))
-          canvas.save("dist/Plantist-FreeType-COLRv1.png")
+          face.load_char(chr(0x102040), freetype.FT_LOAD_RENDER)
+          if face.glyph.bitmap.width == 0 or face.glyph.bitmap.rows == 0:
+              raise SystemExit("FAIL: monochrome outline fallback rendered blank")
+          print("PASS: monochrome TrueType outline fallback renders.")
 
+          # Chromium does not use the OpenType SVG table; this therefore tests
+          # the actual COLRv1/CPAL rendering path.
+          html = f"""<!doctype html><html><head><meta charset="utf-8">
+          <style>
+          @font-face {{ font-family: Plantist; src: url('file://{font_path}') format('truetype'); font-weight: 400; }}
+          html, body {{ margin: 0; width: 512px; height: 512px; background: transparent; overflow: hidden; }}
+          svg {{ display: block; width: 512px; height: 512px; }}
+          text {{ font-family: Plantist; font-size: 512px; font-weight: 400; }}
+          </style></head><body>
+          <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+            <text x="0" y="512">&#x102040;</text>
+          </svg></body></html>"""
+          Path("dist/render.html").write_text(html, encoding="utf-8")
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(viewport={"width": 512, "height": 512}, device_scale_factor=1)
+              page.goto(Path("dist/render.html").resolve().as_uri())
+              page.evaluate("document.fonts.ready")
+              if not page.evaluate("document.fonts.check('512px Plantist')"):
+                  raise SystemExit("FAIL: Chromium did not load the Plantist font")
+              page.screenshot(path="dist/Plantist-Chromium-COLRv1.png", omit_background=True)
+              browser.close()
+
+          rendered = Image.open("dist/Plantist-Chromium-COLRv1.png").convert("RGBA")
           reference = Image.open("dist/Plantist-SVG-reference.png").convert("RGBA")
-          from PIL import ImageChops
-          mean_diff = sum(ImageStat.Stat(ImageChops.difference(canvas, reference)).mean) / 4
-          print("COLRv1 vs SVG reference mean absolute channel difference:", mean_diff)
+          colors = rendered.getcolors(maxcolors=1000000) or []
+          visible_colors = [item for item in colors if item[1][3] > 0]
+          if len(visible_colors) < 5:
+              raise SystemExit(f"FAIL: Chromium output does not appear to be a color glyph ({len(visible_colors)} visible colors)")
+          mean_diff = sum(ImageStat.Stat(ImageChops.difference(rendered, reference)).mean) / 4
+          print("Chromium COLRv1 vs SVG reference mean absolute channel difference:", mean_diff)
           if mean_diff > 18:
-              raise SystemExit("FAIL: COLRv1 raster differs materially from the SVG reference")
+              raise SystemExit("FAIL: Chromium COLRv1 raster differs materially from the original SVG reference")
+          print("PASS: Chromium rendered the COLRv1 glyph in color and matched the SVG reference.")
           PY
 
       - name: Create WOFF2 webfont
