@@ -10,6 +10,7 @@ from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.transform import Transform
 from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont, newTable
@@ -60,7 +61,7 @@ def parse_color(value):
 def draw_element(element, pen, global_transform):
     local=svg_transform(element.attrib.get("transform",""))
     transform=mm(global_transform,local)
-    transformed=TransformPen(pen,Transform(*transform))
+    transformed=Cu2QuPen(TransformPen(pen,Transform(*transform)),max_err=0.5,reverse_direction=False)
     tag=element.tag.rsplit("}",1)[-1]
     if tag=="path":
         parse_path(element.attrib["d"],transformed)
