@@ -121,7 +121,9 @@ def build(source: Path, output: Path, preview: Path | None=None):
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap({0x20:"space",CODEPOINT:"u102040"})
     fb.setupGlyf(glyphs)
-    fb.setupHorizontalMetrics({g:(UPM,0) for g in order})
+    # TrueType side bearings must equal each outline xMin.
+    # Zero LSB misaligns COLR PaintGlyph layers relative to their outlines.
+    fb.setupHorizontalMetrics({g:(UPM,getattr(glyphs[g],"xMin",0)) for g in order})
     fb.setupHorizontalHeader(ascent=UPM,descent=0)
     fb.setupNameTable({
         "familyName":"Plantist","styleName":"Regular",
