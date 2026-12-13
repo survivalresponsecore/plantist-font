@@ -117,5 +117,7 @@ jobs:
             dist/Plantist-Regular.woff2
             dist/Plantist-FreeType-COLRv1.png
             dist/Plantist-SVG-reference.png
+            dist/Plantist-Chromium-COLRv1.png
+            dist/render.html
           if-no-files-found: error
           retention-days: 90
