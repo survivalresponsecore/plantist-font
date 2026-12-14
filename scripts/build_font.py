@@ -215,7 +215,7 @@ def build(source: Path, output: Path, fallback_source: Path, preview: Path | Non
         if "SVG " in legacy:
             del legacy["SVG "]
         legacy["name"].setName("Plantist", 1, 3, 1, 0x409)
-        legacy["name"].setName("Plantist Regular", 4, 3, 1, 0x409)
+        legacy["name"].setName("Plantist", 4, 3, 1, 0x409)
         legacy["name"].setName("Plantist", 6, 3, 1, 0x409)
         legacy["name"].setName("Plantist Regular 1.000", 3, 3, 1, 0x409)
         output_colrv0.parent.mkdir(parents=True, exist_ok=True)
