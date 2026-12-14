@@ -80,8 +80,22 @@ jobs:
                   source = ET.fromstring(ET.tostring(source_root, encoding="unicode"))
                   source.set("width", str(size))
                   source.set("height", str(size))
+                  # Snap the font baseline to a device pixel and apply the
+                  # identical subpixel offset to the SVG reference.
+                  baseline = round(size * 0.75)
+                  offset_px = baseline - size * 0.75
+                  if offset_px:
+                      view = [float(x) for x in source.attrib["viewBox"].replace(",", " ").split()]
+                      scale_y = size / view[3]
+                      group = ET.Element("{http://www.w3.org/2000/svg}g",
+                                         {"transform": f"translate(0 {offset_px / scale_y:.12f})"})
+                      children = list(source)
+                      background = children[0]
+                      for child in children[1:]:
+                          source.remove(child)
+                          group.append(child)
+                      source.append(group)
                   source_markup = ET.tostring(source, encoding="unicode")
-                  baseline = size * 0.75
                   for variant, font_path in font_paths.items():
                       family = f"Plantist{variant}"
                       reference_path = f"dist/size-tests/SVG-{size}.png"
@@ -124,10 +138,10 @@ jobs:
                       if nonwhite is None:
                           raise SystemExit(f"FAIL: {variant} output is blank at {size}px")
                       print(f"{size}px: {variant} vs original SVG mean absolute channel difference = {mean_diff:.2f}")
-                      if mean_diff > 5:
+                      if mean_diff > 3:
                           raise SystemExit(
                               f"FAIL: {variant} differs materially from the source SVG "
-                              f"at {size}px (mean diff {mean_diff:.2f}, limit 5)"
+                              f"at {size}px (mean diff {mean_diff:.2f}, limit 3)"
                           )
               browser.close()
           print("PASS: COLRv1 and COLRv0 match the original SVG within tolerance at all 16 tested sizes.")
