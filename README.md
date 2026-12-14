@@ -6,8 +6,8 @@ Plantist is a specialist single-character font for the Plantist Sign, mapped in 
 
 The distribution font is **COLRv0**:
 
-- `fonts/ttf/Plantist-Regular.ttf`
-- `fonts/web/Plantist-Regular.woff2`
+- `fonts/ttf/Plantist.ttf`
+- `fonts/web/Plantist.woff2`
 
 This is the primary submission build. It uses the original 126 ordered vector layers and 93 exact source colours. The font also retains the monochrome TrueType outline fallback derived from the dedicated halftone artwork.
 
@@ -39,6 +39,6 @@ The original symbol artwork is separately dedicated to the public domain under C
 
 The GitHub Actions workflow builds both COLRv0 and COLRv1 from the same original SVG artwork. It checks the COLR/CPAL tables, verifies the monochrome halftone fallback, and compares both colour-font renders with the original SVG in Chromium at 16 sizes from 10 to 512 pixels.
 
-The COLRv0 build is installed as `Plantist-Regular.ttf` and `Plantist-Regular.woff2` in the distribution directories. The COLRv1 build is retained in the workflow artifact for diagnostics, not as an alternative distribution font.
+The COLRv0 build is installed as `Plantist.ttf` and `Plantist.woff2` in the distribution directories. The COLRv1 build is retained in the workflow artifact for diagnostics, not as an alternative distribution font.
 
 The font intentionally contains the space character and the Plantist Sign only. It is a specialist symbol font, not a general-purpose text family, and does not claim Latin Core coverage. A Google Fonts submission will therefore require an explicit exception to the standard glyph-set requirement.
