@@ -8,7 +8,7 @@ from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.pointPen import SegmentToPointPen
 from fontTools.ufoLib import UFOReader
 
-font_path = Path("dist/Plantist-Regular.ttf")
+font_path = Path("dist/Plantist.ttf")
 ufo = Path("sources/Plantist.ufo")
 glyph_dir = ufo / "glyphs"
 glyph_dir.mkdir(parents=True, exist_ok=True)
@@ -72,7 +72,7 @@ plists = {
         "copyright": "Copyright 2026 Survival Response Core (https://www.plantist.org)",
         "openTypeNameDesigner": "Survival Response Core",
         "openTypeNameManufacturer": "Survival Response Core",
-        "postscriptFontName": "Plantist-Regular",
+        "postscriptFontName": "Plantist",
         "versionMajor": 1,
         "versionMinor": 0,
     },
