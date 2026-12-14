@@ -39,10 +39,10 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
+          import xml.etree.ElementTree as ET
           import freetype
           from PIL import Image, ImageStat, ImageChops
           from fontTools.ttLib import TTFont
-          import cairosvg
           from playwright.sync_api import sync_playwright
 
           font_paths = {
@@ -67,40 +67,51 @@ jobs:
               raise SystemExit("FAIL: monochrome TrueType outline fallback rendered blank")
           print("PASS: monochrome halftone fallback renders.")
 
-          # The source glyph spans y=-250..750 font units, so its baseline is
-          # 75% of the em square. Test both vector color formats against the
-          # original SVG at small, intermediate and large sizes.
+          # Render the original SVG and each font in the same Chromium engine,
+          # at the same pixel size and origin. This isolates font geometry and
+          # paint fidelity from differences between unrelated rasterizers.
           sizes = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 96, 128, 256, 512]
           Path("dist/size-tests").mkdir(parents=True, exist_ok=True)
+          ET.register_namespace("", "http://www.w3.org/2000/svg")
+          source_root = ET.parse("plantist.svg").getroot()
           with sync_playwright() as p:
               browser = p.chromium.launch()
               for size in sizes:
-                  reference_path = f"dist/size-tests/SVG-{size}.png"
-                  cairosvg.svg2png(url="plantist.svg", write_to=reference_path,
-                                   output_width=size, output_height=size)
+                  source = ET.fromstring(ET.tostring(source_root, encoding="unicode"))
+                  source.set("width", str(size))
+                  source.set("height", str(size))
+                  source_markup = ET.tostring(source, encoding="unicode")
                   baseline = size * 0.75
                   for variant, font_path in font_paths.items():
                       family = f"Plantist{variant}"
+                      reference_path = f"dist/size-tests/SVG-{size}.png"
                       rendered_path = f"dist/size-tests/{variant}-{size}.png"
                       html = f"""<!doctype html><html><head><meta charset="utf-8">
                       <style>
                       @font-face {{ font-family: {family}; src: url('file://{font_path}') format('truetype'); font-weight: 400; }}
-                      html, body {{ margin: 0; padding: 0; width: {size}px; height: {size}px; background: white; overflow: hidden; }}
-                      svg {{ display: block; width: {size}px; height: {size}px; }}
+                      html, body {{ margin: 0; padding: 0; width: {size * 2}px; height: {size}px; background: white; overflow: hidden; }}
+                      body {{ display: flex; }}
+                      .sample {{ display: block; flex: 0 0 {size}px; width: {size}px; height: {size}px; margin: 0; padding: 0; overflow: hidden; }}
+                      .sample svg {{ display: block; width: {size}px; height: {size}px; }}
                       text {{ font-family: {family}; font-size: {size}px; font-weight: 400; }}
                       </style></head><body>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}">
-                        <text x="0" y="{baseline}">&#x102040;</text>
-                      </svg></body></html>"""
+                      <div class="sample" id="reference">{source_markup}</div>
+                      <div class="sample" id="glyph">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}">
+                          <text x="0" y="{baseline}">&#x102040;</text>
+                        </svg>
+                      </div>
+                      </body></html>"""
                       html_path = Path(f"dist/size-tests/render-{variant}-{size}.html").resolve()
                       html_path.write_text(html, encoding="utf-8")
-                      page = browser.new_page(viewport={"width": size, "height": size},
+                      page = browser.new_page(viewport={"width": size * 2, "height": size},
                                               device_scale_factor=1)
                       page.goto(html_path.as_uri())
                       page.evaluate("document.fonts.ready")
                       if not page.evaluate(f"document.fonts.check('{size}px {family}')"):
                           raise SystemExit(f"FAIL: Chromium did not load {variant} at {size}px")
-                      page.screenshot(path=rendered_path)
+                      page.locator("#reference").screenshot(path=reference_path)
+                      page.locator("#glyph").screenshot(path=rendered_path)
                       page.close()
 
                       rendered = Image.open(rendered_path).convert("RGBA")
@@ -113,15 +124,10 @@ jobs:
                       if nonwhite is None:
                           raise SystemExit(f"FAIL: {variant} output is blank at {size}px")
                       print(f"{size}px: {variant} vs original SVG mean absolute channel difference = {mean_diff:.2f}")
-                      # Fractional baselines (sizes not divisible by four)
-                      # naturally introduce a half-pixel rasterization offset.
-                      # Allow that antialiasing delta, while keeping a tighter
-                      # threshold for pixel-aligned baselines.
-                      threshold = 20 if (size * 0.75) % 1 else 8
-                      if mean_diff > threshold:
+                      if mean_diff > 5:
                           raise SystemExit(
                               f"FAIL: {variant} differs materially from the source SVG "
-                              f"at {size}px (mean diff {mean_diff:.2f}, limit {threshold})"
+                              f"at {size}px (mean diff {mean_diff:.2f}, limit 5)"
                           )
               browser.close()
           print("PASS: COLRv1 and COLRv0 match the original SVG within tolerance at all 16 tested sizes.")
