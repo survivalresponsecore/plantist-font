@@ -31,9 +31,9 @@ jobs:
           python -m pip install fonttools==4.63.0 brotli freetype-py pillow cairosvg playwright
           python -m playwright install chromium
 
-      - name: Build COLRv1 primary font and COLRv0 compatibility font
+      - name: Build COLRv1 diagnostics and primary COLRv0 Plantist font
         run: |
-          python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-COLRv1-Regular.ttf --output-colrv0 dist/Plantist-Regular.ttf
+          python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-COLRv1-Regular.ttf --output-colrv0 dist/Plantist.ttf
 
       - name: Render-test both color formats against the original SVG
         run: |
@@ -181,7 +181,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No generated files changed."
           else
-            git commit -m "Add COLRv0 compatibility font binaries"
+            git commit -m "Add COLRv0 Plantist font binaries"
             git push
           fi
 
