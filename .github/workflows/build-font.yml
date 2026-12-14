@@ -46,15 +46,15 @@ jobs:
           from playwright.sync_api import sync_playwright
 
           font_paths = {
-              "COLRv1": str(Path("dist/Plantist-Regular.ttf").resolve()),
-              "COLRv0": str(Path("dist/Plantist-COLRv0-Regular.ttf").resolve()),
+              "COLRv1": str(Path("dist/Plantist-COLRv1-Regular.ttf").resolve()),
+              "COLRv0": str(Path("dist/Plantist.ttf").resolve()),
           }
           v1 = TTFont(font_paths["COLRv1"])
           v0 = TTFont(font_paths["COLRv0"])
           if v1["COLR"].version != 1 or "CPAL" not in v1 or "SVG " not in v1:
-              raise SystemExit("FAIL: primary font must contain COLRv1, CPAL and equivalent SVG tables")
+              raise SystemExit("FAIL: COLRv1 diagnostic font must contain COLRv1, CPAL and equivalent SVG tables")
           if v0["COLR"].version != 0 or "CPAL" not in v0 or "SVG " in v0:
-              raise SystemExit("FAIL: compatibility font must contain COLRv0 and CPAL only")
+              raise SystemExit("FAIL: Plantist submission font must contain COLRv0 and CPAL only")
           for label, font in (("COLRv1", v1), ("COLRv0", v0)):
               if font["glyf"]["u102040"].numberOfContours == 0:
                   raise SystemExit(f"FAIL: {label} font has an empty monochrome fallback outline")
@@ -153,8 +153,8 @@ jobs:
           python - <<'PY'
           from fontTools.ttLib import TTFont
           for source, target in (
-              ("dist/Plantist-Regular.ttf", "dist/Plantist-Regular.woff2"),
-              ("dist/Plantist-COLRv0-Regular.ttf", "dist/Plantist-COLRv0-Regular.woff2"),
+              ("dist/Plantist.ttf", "dist/Plantist.woff2"),
+              ("dist/Plantist-COLRv1-Regular.ttf", "dist/Plantist-COLRv1-Regular.woff2"),
           ):
               font = TTFont(source)
               font.flavor = "woff2"
@@ -168,10 +168,9 @@ jobs:
       - name: Install repository distribution files
         run: |
           mkdir -p fonts/ttf fonts/web
-          cp dist/Plantist-Regular.ttf fonts/ttf/Plantist-Regular.ttf
-          cp dist/Plantist-Regular.woff2 fonts/web/Plantist-Regular.woff2
-          cp dist/Plantist-COLRv0-Regular.ttf fonts/ttf/Plantist-COLRv0-Regular.ttf
-          cp dist/Plantist-COLRv0-Regular.woff2 fonts/web/Plantist-COLRv0-Regular.woff2
+          cp dist/Plantist.ttf fonts/ttf/Plantist.ttf
+          cp dist/Plantist.woff2 fonts/web/Plantist.woff2
+          rm -f fonts/ttf/Plantist-Regular.ttf fonts/web/Plantist-Regular.woff2 fonts/ttf/Plantist-COLRv0-Regular.ttf fonts/web/Plantist-COLRv0-Regular.woff2
 
       - name: Commit generated binaries and editable source
         run: |
@@ -191,10 +190,10 @@ jobs:
         with:
           name: plantist-color-font-build-diagnostics
           path: |
-            dist/Plantist-Regular.ttf
-            dist/Plantist-Regular.woff2
-            dist/Plantist-COLRv0-Regular.ttf
-            dist/Plantist-COLRv0-Regular.woff2
+            dist/Plantist.ttf
+            dist/Plantist.woff2
+            dist/Plantist-COLRv1-Regular.ttf
+            dist/Plantist-COLRv1-Regular.woff2
             dist/size-tests/
           if-no-files-found: error
           retention-days: 90
