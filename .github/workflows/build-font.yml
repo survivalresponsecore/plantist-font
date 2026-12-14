@@ -110,7 +110,28 @@ jobs:
           print("Created dist/Plantist-Regular.woff2")
           PY
 
-      - name: Export editable UFO source\n        run: python scripts/export_ufo.py\n\n      - name: Install repository distribution files\n        run: |\n          mkdir -p fonts/ttf fonts/web\n          cp dist/Plantist-Regular.ttf fonts/ttf/Plantist-Regular.ttf\n          cp dist/Plantist-Regular.woff2 fonts/web/Plantist-Regular.woff2\n\n      - name: Commit generated binaries and editable source\n        run: |\n          git config user.name "github-actions[bot]"\n          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"\n          git add fonts/ttf/Plantist-Regular.ttf fonts/web/Plantist-Regular.woff2 sources/Plantist.ufo\n          if git diff --cached --quiet; then\n            echo "No generated files changed."\n          else\n            git commit -m "Add generated font binaries and editable UFO source"\n            git push\n          fi\n\n      - name: Upload build output and diagnostics
+      - name: Export editable UFO source
+        run: python scripts/export_ufo.py
+
+      - name: Install repository distribution files
+        run: |
+          mkdir -p fonts/ttf fonts/web
+          cp dist/Plantist-Regular.ttf fonts/ttf/Plantist-Regular.ttf
+          cp dist/Plantist-Regular.woff2 fonts/web/Plantist-Regular.woff2
+
+      - name: Commit generated binaries and editable source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fonts/ttf/Plantist-Regular.ttf fonts/web/Plantist-Regular.woff2 sources/Plantist.ufo
+          if git diff --cached --quiet; then
+            echo "No generated files changed."
+          else
+            git commit -m "Add generated font binaries and editable UFO source"
+            git push
+          fi
+
+      - name: Upload build output and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
