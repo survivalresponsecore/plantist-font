@@ -2,20 +2,16 @@
 
 Plantist is a specialist single-character font for the Plantist Sign, mapped in this implementation to U+102040 (Supplementary Private Use Area-B).
 
-## Font implementation
+## Google Fonts submission build
 
-The primary generated font includes:
-- OpenType COLRv1 colour glyph data and CPAL palette data.
-- An equivalent OpenType SVG glyph representation.
-- A monochrome TrueType outline fallback derived from the dedicated halftone artwork.
+The distribution font is **COLRv0**:
 
-A separate COLRv0 compatibility font is also generated:
-- It uses the same 126 ordered vector layers and 93 exact source colours.
-- It uses the same glyph outlines and metrics as the COLRv1 font.
-- It is intended for older colour-font engines that support COLRv0 but not COLRv1.
-- It retains the monochrome halftone outline fallback.
+- `fonts/ttf/Plantist-Regular.ttf`
+- `fonts/web/Plantist-Regular.woff2`
 
-The COLRv0 font is a separate file because the COLR table version is selected for the font as a whole. The COLRv1 font remains the primary modern build and includes the equivalent SVG table required for static COLRv1 submissions to Google Fonts.
+This is the primary submission build. It uses the original 126 ordered vector layers and 93 exact source colours. The font also retains the monochrome TrueType outline fallback derived from the dedicated halftone artwork.
+
+COLRv0 is explicitly supported by the Google Fonts color-font specification. It does not require an SVG table. The build workflow also generates and tests a COLRv1 version against the original SVG, but that version is retained as a diagnostic/build artifact and is not included in the distribution font directory.
 
 ## Project authorship and metadata
 
@@ -28,10 +24,10 @@ Character: U+102040 (Supplementary Private Use Area-B)
 
 - `plantist.svg`: original full-colour vector artwork and source for the colour layers.
 - `plantist-halftone.svg`: monochrome halftone artwork used to construct the outline fallback.
-- `scripts/build_font.py`: reproducible font build for COLRv1, COLRv0, CPAL and OpenType-SVG.
+- `scripts/build_font.py`: reproducible font build for COLRv0, COLRv1, CPAL and OpenType-SVG.
 - `sources/Plantist.ufo`: editable UFO 3 source for the monochrome outline glyph and its font metrics. The UFO is exported from the generated fallback outline by `scripts/export_ufo.py`.
 
-The UFO format represents the editable monochrome outline. The layered colour artwork and colour-font tables remain represented by the original SVG source and the reproducible Python build process; UFO does not encode the COLRv1 or OpenType-SVG paint structures.
+The UFO format represents the editable monochrome outline. The layered colour artwork and colour-font tables are represented by the original SVG source and the reproducible Python build process; UFO does not encode the colour paint structures.
 
 ## Licensing
 
@@ -39,14 +35,10 @@ The font software, including generated font files, editable UFO source, build sc
 
 The original symbol artwork is separately dedicated to the public domain under CC0 1.0 Universal. The existing [LICENSE](LICENSE) applies to that artwork. The CC0 dedication of the artwork is not replaced by the OFL licensing of the font software.
 
-## Distribution files
+## Build and validation
 
-Primary COLRv1 build:
-- `fonts/ttf/Plantist-Regular.ttf`
-- `fonts/web/Plantist-Regular.woff2`
+The GitHub Actions workflow builds both COLRv0 and COLRv1 from the same original SVG artwork. It checks the COLR/CPAL tables, verifies the monochrome halftone fallback, and compares both colour-font renders with the original SVG in Chromium at 16 sizes from 10 to 512 pixels.
 
-COLRv0 compatibility build:
-- `fonts/ttf/Plantist-COLRv0-Regular.ttf`
-- `fonts/web/Plantist-COLRv0-Regular.woff2`
+The COLRv0 build is installed as `Plantist-Regular.ttf` and `Plantist-Regular.woff2` in the distribution directories. The COLRv1 build is retained in the workflow artifact for diagnostics, not as an alternative distribution font.
 
-Both variants are generated and validated by the GitHub Actions build workflow. The workflow compares both colour-font renders against the original SVG at 16 sizes from 10 to 512 pixels. The font intentionally contains the space character and the Plantist Sign only. It is not a general-purpose text family and does not claim Latin Core coverage.
+The font intentionally contains the space character and the Plantist Sign only. It is a specialist symbol font, not a general-purpose text family, and does not claim Latin Core coverage. A Google Fonts submission will therefore require an explicit exception to the standard glyph-set requirement.
