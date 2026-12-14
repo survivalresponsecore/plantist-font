@@ -6,6 +6,7 @@ from xml.sax.saxutils import escape
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.pointPen import SegmentToPointPen
+from fontTools.ufoLib import UFOReader
 
 font_path = Path("dist/Plantist-Regular.ttf")
 ufo = Path("sources/Plantist.ufo")
