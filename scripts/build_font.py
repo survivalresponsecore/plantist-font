@@ -78,7 +78,7 @@ def draw_element(element, pen, global_transform):
     else:
         raise ValueError(f"Unsupported SVG element: {tag}")
 
-def build(source: Path, output: Path, fallback_source: Path, preview: Path | None=None):
+def build(source: Path, output: Path, fallback_source: Path, preview: Path | None=None, output_colrv0: Path | None=None):
     ET.register_namespace("",NS)
     root=ET.parse(source).getroot()
     view=[float(x) for x in re.split(r"[\s,]+",root.attrib["viewBox"].strip())]
@@ -198,10 +198,41 @@ def build(source: Path, output: Path, fallback_source: Path, preview: Path | Non
     assert len(check["SVG "].docList)==1
     print(f"PASS: {output}; U+{CODEPOINT:06X}; COLRv1+CPAL+SVG; {len(layer_names)} ordered layers; {len(colors)} exact source colors; non-empty monochrome fallback.")
 
+    # COLRv0 compatibility build: the artwork uses only ordered solid-color
+    # layers, so no COLRv1-only paint operations are required. This separate
+    # file supports older color-font engines while preserving the same vectors.
+    if output_colrv0 is not None:
+        legacy = TTFont(output)
+        legacy_layers = [
+            (name, color_to_index[parse_color(element.attrib.get("fill", "#000000"))])
+            for name, element in zip(layer_names, artwork)
+        ]
+        legacy["COLR"] = buildCOLR(
+            {"u102040": legacy_layers},
+            version=0,
+            glyphMap=legacy.getReverseGlyphMap(),
+        )
+        if "SVG " in legacy:
+            del legacy["SVG "]
+        legacy["name"].setName("Plantist COLRv0", 1, 3, 1, 0x409)
+        legacy["name"].setName("Plantist COLRv0 Regular", 4, 3, 1, 0x409)
+        legacy["name"].setName("Plantist-COLRv0-Regular", 6, 3, 1, 0x409)
+        legacy["name"].setName("Plantist COLRv0 Regular 1.000", 3, 3, 1, 0x409)
+        output_colrv0.parent.mkdir(parents=True, exist_ok=True)
+        legacy.save(output_colrv0)
+        legacy_check = TTFont(output_colrv0)
+        assert legacy_check["COLR"].version == 0 and "CPAL" in legacy_check
+        assert "SVG " not in legacy_check
+        assert legacy_check["glyf"]["u102040"].numberOfContours != 0
+        print(f"PASS: {output_colrv0}; COLRv0+CPAL; {len(layer_names)} ordered vector layers; {len(colors)} exact source colors.")
+
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--svg",default="plantist.svg")
     p.add_argument("--fallback-svg",default="plantist-halftone.svg")
     p.add_argument("--output",default="dist/Plantist-Regular.ttf")
+    p.add_argument("--output-colrv0",default=None,
+                   help="Optional separate COLRv0 compatibility font output")
     args=p.parse_args()
-    build(Path(args.svg),Path(args.output),Path(args.fallback_svg))
+    build(Path(args.svg),Path(args.output),Path(args.fallback_svg),
+          output_colrv0=Path(args.output_colrv0) if args.output_colrv0 else None)
