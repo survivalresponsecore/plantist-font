@@ -6,7 +6,7 @@ on:
     paths:
       - "plantist.svg"
       - "plantist-halftone.svg"
-      - "scripts/build_font.py"
+      - "scripts/build_font.py"\n      - "scripts/export_ufo.py"
       - ".github/workflows/build-font.yml"
 
 permissions:
