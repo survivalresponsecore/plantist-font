@@ -1,4 +1,4 @@
-name: Build Plantist COLRv1 font
+name: Build Plantist COLRv1 and COLRv0 fonts
 
 on:
   workflow_dispatch:
@@ -31,10 +31,11 @@ jobs:
           python -m pip install fonttools==4.63.0 brotli freetype-py pillow cairosvg playwright
           python -m playwright install chromium
 
-      - name: Build COLRv1, CPAL, SVG and monochrome outline font
-        run: python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-Regular.ttf
+      - name: Build COLRv1 primary font and COLRv0 compatibility font
+        run: |
+          python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-Regular.ttf --output-colrv0 dist/Plantist-COLRv0-Regular.ttf
 
-      - name: Render-test COLRv1 and compare at multiple sizes
+      - name: Render-test both color formats against the original SVG
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -44,80 +45,93 @@ jobs:
           import cairosvg
           from playwright.sync_api import sync_playwright
 
-          font_path = str(Path("dist/Plantist-Regular.ttf").resolve())
-          font = TTFont(font_path)
-          if font["COLR"].version != 1 or "CPAL" not in font or "SVG " not in font:
-              raise SystemExit("FAIL: required Google Fonts color tables are missing")
-          if font["glyf"]["u102040"].numberOfContours == 0:
-              raise SystemExit("FAIL: monochrome outline fallback is empty")
+          font_paths = {
+              "COLRv1": str(Path("dist/Plantist-Regular.ttf").resolve()),
+              "COLRv0": str(Path("dist/Plantist-COLRv0-Regular.ttf").resolve()),
+          }
+          v1 = TTFont(font_paths["COLRv1"])
+          v0 = TTFont(font_paths["COLRv0"])
+          if v1["COLR"].version != 1 or "CPAL" not in v1 or "SVG " not in v1:
+              raise SystemExit("FAIL: primary font must contain COLRv1, CPAL and equivalent SVG tables")
+          if v0["COLR"].version != 0 or "CPAL" not in v0 or "SVG " in v0:
+              raise SystemExit("FAIL: compatibility font must contain COLRv0 and CPAL only")
+          for label, font in (("COLRv1", v1), ("COLRv0", v0)):
+              if font["glyf"]["u102040"].numberOfContours == 0:
+                  raise SystemExit(f"FAIL: {label} font has an empty monochrome fallback outline")
 
-          # Confirm the monochrome outline fallback renders independently.
-          face = freetype.Face(font_path)
+          # Confirm the monochrome halftone fallback remains independently renderable.
+          face = freetype.Face(font_paths["COLRv1"])
           face.set_pixel_sizes(512, 512)
           face.load_char(chr(0x102040), freetype.FT_LOAD_RENDER)
           if face.glyph.bitmap.width == 0 or face.glyph.bitmap.rows == 0:
-              raise SystemExit("FAIL: monochrome outline fallback rendered blank")
-          print("PASS: monochrome TrueType outline fallback renders.")
+              raise SystemExit("FAIL: monochrome TrueType outline fallback rendered blank")
+          print("PASS: monochrome halftone fallback renders.")
 
-          # Compare the COLRv1 glyph against the original source SVG, not a
-          # cropped SVG-table viewport. The glyph spans y=-250..750 font units,
-          # so its baseline belongs at 75% of the em square.
-          sizes = [16, 24, 32, 48, 64, 128, 256, 512]
+          # The source glyph spans y=-250..750 font units, so its baseline is
+          # 75% of the em square. Test both vector color formats against the
+          # original SVG at small, intermediate and large sizes.
+          sizes = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 96, 128, 256, 512]
           Path("dist/size-tests").mkdir(parents=True, exist_ok=True)
           with sync_playwright() as p:
               browser = p.chromium.launch()
               for size in sizes:
                   reference_path = f"dist/size-tests/SVG-{size}.png"
-                  rendered_path = f"dist/size-tests/COLRv1-{size}.png"
                   cairosvg.svg2png(url="plantist.svg", write_to=reference_path,
                                    output_width=size, output_height=size)
                   baseline = size * 0.75
-                  html = f"""<!doctype html><html><head><meta charset="utf-8">
-                  <style>
-                  @font-face {{ font-family: Plantist; src: url('file://{font_path}') format('truetype'); font-weight: 400; }}
-                  html, body {{ margin: 0; padding: 0; width: {size}px; height: {size}px; background: white; overflow: hidden; }}
-                  svg {{ display: block; width: {size}px; height: {size}px; }}
-                  text {{ font-family: Plantist; font-size: {size}px; font-weight: 400; }}
-                  </style></head><body>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}">
-                    <text x="0" y="{baseline}">&#x102040;</text>
-                  </svg></body></html>"""
-                  html_path = Path(f"dist/size-tests/render-{size}.html").resolve()
-                  html_path.write_text(html, encoding="utf-8")
-                  page = browser.new_page(viewport={"width": size, "height": size},
-                                          device_scale_factor=1)
-                  page.goto(html_path.as_uri())
-                  page.evaluate("document.fonts.ready")
-                  if not page.evaluate(f"document.fonts.check('{size}px Plantist')"):
-                      raise SystemExit(f"FAIL: Chromium did not load the Plantist font at {size}px")
-                  page.screenshot(path=rendered_path)
-                  page.close()
+                  for variant, font_path in font_paths.items():
+                      family = f"Plantist{variant}"
+                      rendered_path = f"dist/size-tests/{variant}-{size}.png"
+                      html = f"""<!doctype html><html><head><meta charset="utf-8">
+                      <style>
+                      @font-face {{ font-family: {family}; src: url('file://{font_path}') format('truetype'); font-weight: 400; }}
+                      html, body {{ margin: 0; padding: 0; width: {size}px; height: {size}px; background: white; overflow: hidden; }}
+                      svg {{ display: block; width: {size}px; height: {size}px; }}
+                      text {{ font-family: {family}; font-size: {size}px; font-weight: 400; }}
+                      </style></head><body>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}">
+                        <text x="0" y="{baseline}">&#x102040;</text>
+                      </svg></body></html>"""
+                      html_path = Path(f"dist/size-tests/render-{variant}-{size}.html").resolve()
+                      html_path.write_text(html, encoding="utf-8")
+                      page = browser.new_page(viewport={"width": size, "height": size},
+                                              device_scale_factor=1)
+                      page.goto(html_path.as_uri())
+                      page.evaluate("document.fonts.ready")
+                      if not page.evaluate(f"document.fonts.check('{size}px {family}')"):
+                          raise SystemExit(f"FAIL: Chromium did not load {variant} at {size}px")
+                      page.screenshot(path=rendered_path)
+                      page.close()
 
-                  rendered = Image.open(rendered_path).convert("RGBA")
-                  reference = Image.open(reference_path).convert("RGBA")
-                  mean_diff = sum(ImageStat.Stat(
-                      ImageChops.difference(rendered, reference)).mean) / 4
-                  nonwhite = ImageChops.difference(
-                      rendered.convert("RGB"),
-                      Image.new("RGB", (size, size), "white")).getbbox()
-                  if nonwhite is None:
-                      raise SystemExit(f"FAIL: COLRv1 output is blank at {size}px")
-                  print(f"{size}px: COLRv1 vs original SVG mean absolute channel difference = {mean_diff:.2f}")
-                  if size == 512 and mean_diff > 18:
-                      raise SystemExit("FAIL: 512px COLRv1 output differs materially from the original SVG")
+                      rendered = Image.open(rendered_path).convert("RGBA")
+                      reference = Image.open(reference_path).convert("RGBA")
+                      mean_diff = sum(ImageStat.Stat(
+                          ImageChops.difference(rendered, reference)).mean) / 4
+                      nonwhite = ImageChops.difference(
+                          rendered.convert("RGB"),
+                          Image.new("RGB", (size, size), "white")).getbbox()
+                      if nonwhite is None:
+                          raise SystemExit(f"FAIL: {variant} output is blank at {size}px")
+                      print(f"{size}px: {variant} vs original SVG mean absolute channel difference = {mean_diff:.2f}")
+                      if mean_diff > 8:
+                          raise SystemExit(f"FAIL: {variant} differs materially from the source SVG at {size}px")
               browser.close()
-          print("PASS: COLRv1 rendered at all tested sizes (16, 24, 32, 48, 64, 128, 256, 512px).")
+          print("PASS: COLRv1 and COLRv0 match the original SVG within tolerance at all 16 tested sizes.")
           PY
 
-      - name: Create WOFF2 webfont
+      - name: Create WOFF2 webfonts
         if: always()
         run: |
           python - <<'PY'
           from fontTools.ttLib import TTFont
-          font = TTFont("dist/Plantist-Regular.ttf")
-          font.flavor = "woff2"
-          font.save("dist/Plantist-Regular.woff2")
-          print("Created dist/Plantist-Regular.woff2")
+          for source, target in (
+              ("dist/Plantist-Regular.ttf", "dist/Plantist-Regular.woff2"),
+              ("dist/Plantist-COLRv0-Regular.ttf", "dist/Plantist-COLRv0-Regular.woff2"),
+          ):
+              font = TTFont(source)
+              font.flavor = "woff2"
+              font.save(target)
+              print(f"Created {target}")
           PY
 
       - name: Export editable UFO source
@@ -128,31 +142,31 @@ jobs:
           mkdir -p fonts/ttf fonts/web
           cp dist/Plantist-Regular.ttf fonts/ttf/Plantist-Regular.ttf
           cp dist/Plantist-Regular.woff2 fonts/web/Plantist-Regular.woff2
+          cp dist/Plantist-COLRv0-Regular.ttf fonts/ttf/Plantist-COLRv0-Regular.ttf
+          cp dist/Plantist-COLRv0-Regular.woff2 fonts/web/Plantist-COLRv0-Regular.woff2
 
       - name: Commit generated binaries and editable source
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add fonts/ttf/Plantist-Regular.ttf fonts/web/Plantist-Regular.woff2 sources/Plantist.ufo
+          git add fonts/ttf/Plantist-Regular.ttf fonts/web/Plantist-Regular.woff2 fonts/ttf/Plantist-COLRv0-Regular.ttf fonts/web/Plantist-COLRv0-Regular.woff2 sources/Plantist.ufo
           if git diff --cached --quiet; then
             echo "No generated files changed."
           else
-            git commit -m "Add generated font binaries and editable UFO source"
+            git commit -m "Add COLRv0 compatibility font binaries"
             git push
           fi
 
-      - name: Upload build output and diagnostics
+      - name: Upload build output and size diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: plantist-colrv1-build-diagnostics
+          name: plantist-color-font-build-diagnostics
           path: |
             dist/Plantist-Regular.ttf
             dist/Plantist-Regular.woff2
-            dist/Plantist-FreeType-COLRv1.png
-            dist/Plantist-SVG-reference.png
-            dist/Plantist-Chromium-COLRv1.png
+            dist/Plantist-COLRv0-Regular.ttf
+            dist/Plantist-COLRv0-Regular.woff2
             dist/size-tests/
-            dist/render.html
           if-no-files-found: error
           retention-days: 90
