@@ -1,4 +1,4 @@
-name: Build Plantist COLRv1 and COLRv0 fonts
+name: Build Plantist COLRv0 submission font and COLRv1 diagnostics
 
 on:
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
 
       - name: Build COLRv1 primary font and COLRv0 compatibility font
         run: |
-          python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-Regular.ttf --output-colrv0 dist/Plantist-COLRv0-Regular.ttf
+          python scripts/build_font.py --svg plantist.svg --fallback-svg plantist-halftone.svg --output dist/Plantist-COLRv1-Regular.ttf --output-colrv0 dist/Plantist-Regular.ttf
 
       - name: Render-test both color formats against the original SVG
         run: |
@@ -177,7 +177,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add fonts/ttf/Plantist-Regular.ttf fonts/web/Plantist-Regular.woff2 fonts/ttf/Plantist-COLRv0-Regular.ttf fonts/web/Plantist-COLRv0-Regular.woff2 sources/Plantist.ufo
+          git add -A fonts/ttf fonts/web sources/Plantist.ufo
           if git diff --cached --quiet; then
             echo "No generated files changed."
           else
