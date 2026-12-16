@@ -55,6 +55,20 @@ jobs:
               raise SystemExit("FAIL: COLRv1 diagnostic font must contain COLRv1, CPAL and equivalent SVG tables")
           if v0["COLR"].version != 0 or "CPAL" not in v0 or "SVG " in v0:
               raise SystemExit("FAIL: Plantist submission font must contain COLRv0 and CPAL only")
+          if v0["OS/2"].fsType != 0:
+              raise SystemExit("FAIL: distribution font must permit Installable Embedding (fsType=0)")
+          if v0["OS/2"].achVendID.strip():
+              raise SystemExit("FAIL: distribution font vendor ID must remain blank")
+          if "Open Font License" not in (v0["name"].getDebugName(13) or ""):
+              raise SystemExit("FAIL: distribution font must identify the OFL in name ID 13")
+          if v0["name"].getDebugName(14) != "https://openfontlicense.org":
+              raise SystemExit("FAIL: distribution font must include the OFL URL in name ID 14")
+          if len(v0["COLR"].ColorLayers) != 1:
+              raise SystemExit("FAIL: expected one COLRv0 base glyph with an ordered layer list")
+          if len(v0["COLR"].ColorLayers["u102040"]) != 126:
+              raise SystemExit("FAIL: expected exactly 126 ordered COLRv0 layers")
+          if len(v0["CPAL"].palettes[0]) != 93:
+              raise SystemExit("FAIL: expected exactly 93 palette entries")
           for label, font in (("COLRv1", v1), ("COLRv0", v0)):
               if font["glyf"]["u102040"].numberOfContours == 0:
                   raise SystemExit(f"FAIL: {label} font has an empty monochrome fallback outline")

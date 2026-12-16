@@ -2,6 +2,7 @@
 """Build the Plantist symbol as a static COLRv1 + SVG OpenType font."""
 from __future__ import annotations
 import argparse
+from array import array
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -78,6 +79,47 @@ def draw_element(element, pen, global_transform):
     else:
         raise ValueError(f"Unsupported SVG element: {tag}")
 
+def remove_degenerate_contours(glyph):
+    """Remove collapsed zero-area contours from a simple TrueType glyph.
+
+    Only contours with zero signed area AND a zero-width or zero-height
+    bounding box are removed. This targets collapsed line/point remnants
+    without discarding potentially intentional self-intersecting contours.
+    """
+    coords = glyph.coordinates
+    flags = glyph.flags
+    kept_coords = []
+    kept_flags = []
+    kept_ends = []
+    start = 0
+    removed = 0
+    for end in glyph.endPtsOfContours:
+        contour = coords[start:end + 1]
+        xs = [point[0] for point in contour]
+        ys = [point[1] for point in contour]
+        area2 = sum(
+            contour[i][0] * contour[(i + 1) % len(contour)][1]
+            - contour[(i + 1) % len(contour)][0] * contour[i][1]
+            for i in range(len(contour))
+        ) if contour else 0
+        collapsed = (
+            area2 == 0
+            and (max(xs) == min(xs) or max(ys) == min(ys))
+        ) if contour else True
+        if collapsed:
+            removed += 1
+        else:
+            kept_coords.extend(contour)
+            kept_flags.extend(flags[start:end + 1])
+            kept_ends.append(len(kept_coords) - 1)
+        start = end + 1
+    glyph.coordinates = type(coords)(kept_coords)
+    glyph.flags = array("B", kept_flags)
+    glyph.endPtsOfContours = kept_ends
+    glyph.numberOfContours = len(kept_ends)
+    return removed
+
+
 def build(source: Path, output: Path, fallback_source: Path, preview: Path | None=None, output_colrv0: Path | None=None):
     ET.register_namespace("",NS)
     root=ET.parse(source).getroot()
@@ -126,6 +168,8 @@ def build(source: Path, output: Path, fallback_source: Path, preview: Path | Non
     fallback_pen=TTGlyphPen(None)
     draw_element(fallback_paths[0],fallback_pen,fallback_transform)
     fallback=fallback_pen.glyph()
+    removed_fallback_contours=remove_degenerate_contours(fallback)
+    print(f"Removed {removed_fallback_contours} collapsed zero-area fallback contours.")
 
     order=[".notdef","space","u102040"]+layer_names
     glyphs={".notdef":TTGlyphPen(None).glyph(),"space":TTGlyphPen(None).glyph(),
@@ -218,13 +262,35 @@ def build(source: Path, output: Path, fallback_source: Path, preview: Path | Non
         legacy["name"].setName("Plantist", 4, 3, 1, 0x409)
         legacy["name"].setName("Plantist", 6, 3, 1, 0x409)
         legacy["name"].setName("Plantist Regular 1.000", 3, 3, 1, 0x409)
+
+        # Distribution metadata: unrestricted embedding, no asserted vendor
+        # identity, and the actual font-software license (OFL 1.1).
+        legacy["OS/2"].fsType = 0
+        legacy["OS/2"].achVendID = "    "
+        legacy["name"].setName(
+            "This Font Software is licensed under the SIL Open Font License, Version 1.1. See OFL.txt for the complete license text.",
+            13, 3, 1, 0x409,
+        )
+        legacy["name"].setName(
+            "https://openfontlicense.org",
+            14, 3, 1, 0x409,
+        )
+
         output_colrv0.parent.mkdir(parents=True, exist_ok=True)
         legacy.save(output_colrv0)
         legacy_check = TTFont(output_colrv0)
         assert legacy_check["COLR"].version == 0 and "CPAL" in legacy_check
         assert "SVG " not in legacy_check
         assert legacy_check["glyf"]["u102040"].numberOfContours != 0
-        print(f"PASS: {output_colrv0}; COLRv0+CPAL; {len(layer_names)} ordered vector layers; {len(colors)} exact source colors.")
+        assert legacy_check["OS/2"].fsType == 0
+        assert legacy_check["OS/2"].achVendID.strip() == ""
+        names = legacy_check["name"]
+        assert names.getDebugName(13) and "Open Font License" in names.getDebugName(13)
+        assert names.getDebugName(14) == "https://openfontlicense.org"
+        assert len(legacy_check["glyf"]["u102040"].endPtsOfContours) == (
+            legacy_check["glyf"]["u102040"].numberOfContours
+        )
+        print(f"PASS: {output_colrv0}; COLRv0+CPAL; {len(layer_names)} ordered vector layers; {len(colors)} exact source colors; fsType=0; blank vendor ID; OFL metadata; {removed_fallback_contours} collapsed fallback contours removed.")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
