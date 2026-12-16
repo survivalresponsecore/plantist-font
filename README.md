@@ -9,7 +9,7 @@ The distribution font is **COLRv0**:
 - `fonts/ttf/Plantist.ttf`
 - `fonts/web/Plantist.woff2`
 
-This is the primary submission build. It uses the original 126 ordered vector layers and 93 exact source colours. The font also retains the monochrome TrueType outline fallback derived from the dedicated halftone artwork.
+This is the primary submission build. It uses the original 126 ordered vector layers and 93 exact source colours. The font also retains the monochrome TrueType outline fallback derived from the dedicated halftone artwork. The distribution build sets `fsType=0` (Installable Embedding), leaves the optional vendor ID blank, and identifies the SIL Open Font License 1.1 in OpenType license metadata. Twenty-one collapsed zero-area contours are removed from the monochrome fallback outline during generation; the color layers and palette are generated from the unchanged original artwork.
 
 COLRv0 is explicitly supported by the Google Fonts color-font specification. It does not require an SVG table. The build workflow also generates and tests a COLRv1 version against the original SVG, but that version is retained as a diagnostic/build artifact and is not included in the distribution font directory.
 
