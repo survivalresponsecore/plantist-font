@@ -2,6 +2,7 @@
 """Build the Plantist symbol as a static COLRv1 + SVG OpenType font."""
 from __future__ import annotations
 import argparse
+from array import array
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -113,7 +114,7 @@ def remove_degenerate_contours(glyph):
             kept_ends.append(len(kept_coords) - 1)
         start = end + 1
     glyph.coordinates = type(coords)(kept_coords)
-    glyph.flags = type(flags)(kept_flags)
+    glyph.flags = array("B", kept_flags)
     glyph.endPtsOfContours = kept_ends
     glyph.numberOfContours = len(kept_ends)
     return removed
